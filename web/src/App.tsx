@@ -7,6 +7,7 @@ import CalendarView from './components/CalendarView';
 import GraphView from './components/GraphView';
 import { db, now, findNoteByTitle, findNoteBySyncId } from './db';
 import { startAutoSync } from './sync/autoSync';
+import { startUpdateManager } from './services/updates';
 import type { Note, FilterType, DateFilter, View } from './types';
 
 interface Filters {
@@ -39,6 +40,7 @@ export default function App() {
   const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS);
 
   useEffect(() => startAutoSync(), []);
+  useEffect(() => startUpdateManager(), []);
 
   function mergeFilters(partial: Partial<Filters>) {
     setFilters(f => ({ ...f, ...partial }));

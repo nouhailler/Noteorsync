@@ -1,9 +1,16 @@
 import { useState, useEffect, useRef } from 'react';
-import { ArrowLeft, Key, RefreshCw, Check, AlertCircle, ExternalLink, Upload, Download, FileJson, HelpCircle } from 'lucide-react';
+import { ArrowLeft, Key, RefreshCw, Check, AlertCircle, ExternalLink, Upload, Download, FileJson, HelpCircle, Settings2 } from 'lucide-react';
 import { fetchFreeModels, loadSettings, saveSettings, type OpenRouterModel } from '../services/openrouter';
 import { exportAllNotes, importNotes, type ExportData } from '../db';
 import HelpModal from './HelpModal';
 import SyncModal from './SyncModal';
+import {
+  checkForUpdates,
+  forceUpdate,
+  getUpdateCenterState,
+  subscribeUpdateCenter,
+  type UpdateCenterState,
+} from '../services/updates';
 
 const HELP_SECTIONS = [
   {
@@ -25,6 +32,12 @@ const HELP_SECTIONS = [
   },
 ];
 
+function formatUpdateDate(value: string | null, empty = 'Non disponible'): string {
+  if (!value) return empty;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleString('fr-FR');
+}
+
 interface Props {
   onBack: () => void;
 }
@@ -40,7 +53,10 @@ export default function Settings({ onBack }: Props) {
   const [exporting, setExporting] = useState(false);
   const [importing, setImporting] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
+  const [updateState, setUpdateState] = useState<UpdateCenterState>(() => getUpdateCenterState());
   const importInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => subscribeUpdateCenter(() => setUpdateState(getUpdateCenterState())), []);
 
   useEffect(() => {
     const s = loadSettings();
@@ -138,6 +154,66 @@ export default function Settings({ onBack }: Props) {
       </div>
 
       <div className="flex-1 overflow-y-auto px-4 py-4 space-y-6">
+        {/* Section Système et mises à jour */}
+        <section>
+          <div className="flex items-center gap-2 mb-3">
+            <div className="w-8 h-8 rounded-lg bg-indigo-100 flex items-center justify-center">
+              <Settings2 size={16} className="text-indigo-600" />
+            </div>
+            <div>
+              <h2 className="text-sm font-semibold text-gray-800">Système et mises à jour</h2>
+              <p className="text-xs text-gray-500">Version, date de sortie et service worker</p>
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-gray-200 bg-gray-50 p-3 space-y-1.5 text-xs text-gray-600">
+            <p>
+              <strong className="text-gray-800">Version installée :</strong>{' '}
+              {updateState.current.version} <span className="font-mono text-gray-400">({updateState.current.commit})</span>
+            </p>
+            <p><strong className="text-gray-800">Date de sortie :</strong> {formatUpdateDate(updateState.current.releaseDate)}</p>
+            <p><strong className="text-gray-800">Build :</strong> {formatUpdateDate(updateState.current.buildDate)}</p>
+            <p><strong className="text-gray-800">Dernière vérification :</strong> {formatUpdateDate(updateState.lastCheck, 'Jamais')}</p>
+            {updateState.latest && (
+              <p>
+                <strong className="text-gray-800">Dernière version connue :</strong>{' '}
+                {updateState.latest.version} <span className="font-mono text-gray-400">({updateState.latest.commit})</span>
+              </p>
+            )}
+            {updateState.updateAvailable && (
+              <p className="text-indigo-600 font-medium">Une mise à jour est disponible.</p>
+            )}
+            {updateState.updateReady && (
+              <p className="text-emerald-600 font-medium">Une mise à jour est prête à être rechargée.</p>
+            )}
+            {updateState.error && <p className="text-red-600">{updateState.error}</p>}
+          </div>
+
+          <div className="flex flex-col sm:flex-row gap-2 mt-3">
+            <button
+              type="button"
+              onClick={() => void checkForUpdates()}
+              disabled={updateState.checking}
+              className="flex items-center justify-center gap-2 flex-1 px-3 py-2.5 rounded-xl border border-indigo-200 text-indigo-600 text-sm font-medium active:bg-indigo-50 disabled:opacity-50"
+            >
+              <RefreshCw size={16} className={updateState.checking ? 'animate-spin' : ''} />
+              {updateState.checking ? 'Vérification...' : 'Vérifier les mises à jour'}
+            </button>
+            <button
+              type="button"
+              onClick={() => void forceUpdate()}
+              disabled={updateState.checking}
+              className="flex items-center justify-center gap-2 flex-1 px-3 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-medium active:bg-indigo-700 disabled:opacity-50"
+            >
+              <Download size={16} />
+              Forcer la mise à jour
+            </button>
+          </div>
+          <p className="text-xs text-gray-400 mt-2 leading-relaxed">
+            Vérifications automatiques toutes les 5 minutes application ouverte. Sur iOS, elles peuvent être suspendues en arrière-plan.
+          </p>
+        </section>
+
         {/* Section Synchronisation E2EE */}
         <SyncModal embedded />
 
