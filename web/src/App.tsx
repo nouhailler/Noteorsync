@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import NoteList from './components/NoteList';
 import NoteEditor from './components/NoteEditor';
 import Sidebar from './components/Sidebar';
@@ -6,6 +6,7 @@ import Settings from './components/Settings';
 import CalendarView from './components/CalendarView';
 import GraphView from './components/GraphView';
 import { db, now, findNoteByTitle, findNoteBySyncId } from './db';
+import { startAutoSync } from './sync/autoSync';
 import type { Note, FilterType, DateFilter, View } from './types';
 
 interface Filters {
@@ -36,6 +37,8 @@ export default function App() {
   const [view, setView] = useState<AppView>('list');
   const [currentNote, setCurrentNote] = useState<Note | null>(null);
   const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS);
+
+  useEffect(() => startAutoSync(), []);
 
   function mergeFilters(partial: Partial<Filters>) {
     setFilters(f => ({ ...f, ...partial }));

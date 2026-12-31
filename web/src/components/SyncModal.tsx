@@ -19,6 +19,7 @@ import {
 import { db } from '../db';
 import ConflictResolver from './ConflictResolver';
 import type { ServerDeviceInfo, SyncProgress } from '../sync/engine';
+import { syncVaultSession } from '../sync/syncCoordinator';
 import {
   approveJoinedPairingDevice,
   createEngineForSession,
@@ -199,8 +200,7 @@ export default function SyncModal({ onClose, embedded = false }: Props) {
     setError('');
     setInfoMsg('');
     try {
-      const { engine } = createEngineForSession(session);
-      const res = await engine.syncNow({ onProgress: setProgress });
+      const res = await syncVaultSession(session, { onProgress: setProgress });
       setInfoMsg(
         `Synchronisation terminée : ${res.pushedCount} envoyée(s), ${res.pulledCount} reçue(s)` +
           (res.conflictsCreated > 0 ? ` · ${res.conflictsCreated} conflit(s) détecté(s)` : ''),
