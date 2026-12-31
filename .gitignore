@@ -5,6 +5,7 @@ env/
 
 # Cache Python
 __pycache__/
+*.egg-info/
 *.py[cod]
 *.pyo
 *.pyd
@@ -30,6 +31,7 @@ media/
 *~
 
 # React / Node
+node_modules/
 web/node_modules/
 web/dist/
 
