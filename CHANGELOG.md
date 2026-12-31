@@ -4,6 +4,47 @@ Toutes les évolutions notables de **Noteor** sont documentées dans ce fichier.
 
 ---
 
+## [Non publié — PWA 0.1.0 / Sync 1.1.0] — 2026-12-31
+
+### Ajouté
+
+- **Synchronisation PWA automatique** dans `web/src/sync/autoSync.ts` et `web/src/sync/syncCoordinator.ts` :
+  - après modification, au retour en ligne, au focus et au retour au premier plan ;
+  - poll des opérations en attente, vérification périodique, debounce et reprise réseau ;
+  - promesse partagée entre le bouton manuel et l’automatisation pour éviter les push/pull concurrents ;
+  - nouvelle tentative uniquement pour les erreurs réseau, avec pause manuelle pour les erreurs HTTP, d’authentification ou de données.
+- **Centre PWA « Système et mises à jour »** dans `web/src/components/Settings.tsx` et `web/src/services/updates.ts` :
+  - version, commit, date de release, date de build et dernière vérification ;
+  - boutons **Vérifier les mises à jour** et **Forcer la mise à jour** ;
+  - génération de `version.json` pendant le build Vite ;
+  - vérifications toutes les 5 minutes application ouverte et du service worker toutes les 60 secondes ;
+  - Background Sync `noteor-update-check` lorsqu’il est supporté.
+- **Documentation README/CONTEXT/CHANGELOG** actualisée dans Noteor et Noteorsync, avec captures, icônes, rôles des dépôts, dépendances, exploitation et prochaines étapes.
+- **Guide `docs/DEPLOYMENT.md`** réécrit pour la PWA Cloudflare actuelle, le serveur HTTPS, le Desktop `v1.3.0`, le jumelage CLI et le dépannage mobile.
+
+### Corrigé
+
+- **CORS Sync** : autorisation de l’origine PWA dans `5fc8714`.
+- **Artefacts de build** : ignore des environnements, caches, bases, médias et paquets générés ; dépendances de build mises à jour.
+- **CI et sécurité** : workflows GitHub Actions actualisés, tests adversariaux et invariants de sécurité conservés dans la section de préproduction ci-dessous.
+
+### Desktop associé
+
+- La release **Noteor Desktop `v1.3.0`** est publiée dans le dépôt privé `nouhailler/Noteor`, avec le paquet `noteor_1.3.0_amd64.deb`.
+- Elle apporte les informations système Desktop et embarque la synchronisation automatique Desktop. Elle ne fait pas partie d’une release GitHub de Noteorsync.
+- PWA de référence : https://noteorsync.pages.dev.
+
+### Vérification
+
+- PWA : **26 tests Vitest réussis** et build de production réussi avant cette documentation.
+- Desktop : **4 tests unittest réussis** et tests Qt de fumée associés.
+- Le run GitHub Actions `52998536988` et le contrôle Cloudflare Pages avaient réussi avant cette mise à jour documentaire.
+- Après le push de cette documentation, vérifier la nouvelle CI et le déploiement Pages.
+
+> **Limitation iOS :** les vérifications en arrière-plan peuvent être suspendues par iOS. Les boutons manuels restent le recours fiable.
+
+---
+
 ## [Non publié — Préproduction] — 2026-11-20
 
 ### Ajouté

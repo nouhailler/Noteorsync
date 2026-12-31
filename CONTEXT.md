@@ -1,122 +1,383 @@
-# Noteor — Contexte du projet
+# Noteorsync — Contexte du projet
 
-## Vue d'ensemble
+## 1. Vue d’ensemble et état au 2026-12-31
 
-Écosystème multi-plateforme de prise de notes **100 % local-first avec synchronisation chiffrée de bout en bout (E2EE)** entre l'application Web/Mobile PWA, l'application Desktop PyQt6 et un serveur relais aveugle auto-hébergé.
+**Noteorsync** est le dépôt public de l’écosystème de synchronisation Noteor :
 
-- **Version** : `1.1.0` (préproduction auditée le `2026-11-20` — statut **`NON VALIDÉ`** en attente d'exécution distante CI & FastAPI/Uvicorn)
-- **Dépôt GitHub** : `https://github.com/nouhailler/Noteor`
-- **Documentation complémentaire** : [`README.md`](README.md), [`CHANGELOG.md`](CHANGELOG.md), [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md), [`docs/sync/`](docs/sync/)
+- **PWA actuelle** dans `web/` : React 18, TypeScript, Vite, Dexie/IndexedDB, libsodium WASM et Service Worker ;
+- **serveur relais aveugle** dans `sync-server/` : FastAPI/Uvicorn ou serveur Python stdlib, SQLite WAL et blobs chiffrés ;
+- **assistant serveur** dans `sync-server-manager/` : interface graphique facultative pour Docker Compose ;
+- **modules Desktop partagés** dans `sync/desktop/` : cryptographie Python, adaptateur SQLite et moteur E2EE.
 
----
+L’application **Desktop PyQt6 complète** est dans le dépôt privé séparé https://github.com/nouhailler/Noteor.
 
-## Architecture actuelle du dépôt
+- **Version du package PWA** : `0.1.0` (`package.json` et `web/package.json`).
+- **Version du serveur Sync** : `1.1.0` (`sync-server/pyproject.toml`).
+- **Version de l’assistant serveur** : `1.1.0`.
+- **PWA publique** : https://noteorsync.pages.dev.
+- **Desktop courant** : `Noteor v1.3.0`, release https://github.com/nouhailler/Noteor/releases/tag/v1.3.0.
+- **Tags/releases GitHub de Noteorsync** : aucun à cette date. Ne pas attribuer à Noteorsync la release Desktop `v1.3.0`.
+- **Ancien Netlify** `https://noteor.netlify.app` : version historique sans les modules Sync actuels ; ne pas l’utiliser comme référence.
+- **Licence déclarée** : MIT.
 
-```
-Noteor/
-├── .github/workflows/ci.yml          # CI GitHub Actions (Python 3.11/3.12, PWA, FastAPI/Uvicorn, audits)
-├── web/                              # PWA Mobile & Desktop (React 18, TypeScript, Vite, Dexie)
-│   ├── public/_headers               # En-têtes Cloudflare Pages (CSP 'wasm-unsafe-eval', cache PWA)
-│   ├── wrangler.toml                 # Configuration déploiement Cloudflare Pages (dist)
-│   ├── vite.config.ts                # Workbox PWA (règle NetworkOnly sur /api/v1/*)
-│   └── src/
-│       ├── components/               # NoteList, NoteEditor, GraphView, CalendarView, SyncModal, ConflictResolver…
-│       ├── db/index.ts               # Schéma Dexie (IndexedDB), sync_id UUID, journaux hors-ligne
-│       ├── services/openrouter.ts    # Transcription audio OpenRouter
-│       └── sync/                     # crypto.ts, crypto.worker.ts, vault.ts, engine.ts, ids.ts + __tests__/ (16 tests)
-├── sync/desktop/                     # Modules Python prêts à intégrer dans Noteor Desktop (PyQt6)
-│   ├── crypto.py                     # Primitives E2EE via libsodium.so.23 (ctypes, caps DoS Argon2id, memset C)
-│   ├── sqlite_sync_adapter.py        # Migration SQLite v1 -> v2 WAL, UUID v4, RFC 3339, Wikilinks, tags
-│   └── engine.py                     # Moteur de sync, confinement anti-traversal pièces jointes, DAG & client HTTP
-├── sync-server/                      # Serveur relais aveugle zéro-connaissance
-│   ├── app/main.py                   # API FastAPI (/healthz, /api/v1/*), CORS strict, bornes 413 & streaming
-│   ├── app/stdlib_server.py          # Serveur HTTP/1.1 de repli 100 % stdlib (parité CORS, 413, streaming)
-│   ├── app/services/sync_service.py  # Stockage opérations chiffrées, pairing lockout, validation ISO TZ, médias
-│   ├── app/storage/database.py       # SQLite WAL serveur
-│   ├── pyproject.toml                # Dépendances FastAPI/Uvicorn & configuration pytest
-│   ├── tests/test_fastapi_uvicorn.py # Suite ASGI TestClient + sous-processus Uvicorn & backup.sh
-│   ├── compose.yaml & Dockerfile     # Déploiement Docker Compose (+ Caddy TLS optionnel)
-│   └── scripts/backup.sh             # Sauvegarde à chaud SQLite WAL + blobs
-├── sync-server-manager/              # Utilitaire graphique Linux packagé en .deb (Option A Docker)
-│   ├── main.py & manager_core.py     # Lanceur CLI/GUI + gestion compose.yaml, Docker, /healthz
-│   ├── gui_pyqt.py & gui_web.py      # Interface PyQt6 (thème Noteor) + repli Web UI locale sans dépendance
-│   ├── scripts/check_deps.sh         # Contrôle docker, démon, docker compose, curl, sync-server/, port
-│   ├── packaging/                    # DEBIAN/{control,postinst}, .desktop, build_deb.sh
-│   └── dist/noteor-sync-manager_1.1.0_all.deb
+## 2. Qui fait quoi et de quoi a-t-on besoin ?
+
+| Composant | Dépôt / dossier | Qui en a besoin ? | Prérequis et dépendances |
+|---|---|---|---|
+| **PWA mobile/navigateur** | `nouhailler/Noteorsync/web/` | Utilisateur mobile, navigateur de bureau et appareil à jumeler. | **Node.js 22 + npm pour le build**, React/TypeScript, Dexie, libsodium WASM, navigateur moderne et HTTPS pour le serveur. |
+| **Serveur relais** | `nouhailler/Noteorsync/sync-server/` | Machine qui héberge le relais pour Desktop et PWA. | **Python 3.11+**, FastAPI/Uvicorn/Pydantic ou stdlib ; Docker Compose en option ; HTTPS pour le mobile. |
+| **Assistant serveur** | `nouhailler/Noteorsync/sync-server-manager/` | Administrateur qui veut piloter le serveur depuis une interface. | Python 3.11+, PyQt6 ou repli Web local ; Docker/Docker Compose pour les conteneurs. |
+| **Modules Desktop Sync** | `nouhailler/Noteorsync/sync/desktop/` puis `nouhailler/Noteor/sync/` | Développeur/intégrateur du client Desktop. | Python 3.11+ pour les modules partagés, **libsodium23** via `ctypes`. |
+| **Desktop Noteor** | `nouhailler/Noteor` | Utilisateur Linux avec l’application PyQt6. | Python 3.10+, PyQt6, Markdown, SQLite, ALSA/D-Bus/GI ; libsodium23 pour E2EE ; `.deb` ou source. |
+
+### Dépendances à ne pas confondre
+
+- **Node.js/npm** sert à compiler la PWA, pas à faire fonctionner le `.deb` Desktop.
+- **Docker** sert au serveur, pas à l’application Desktop.
+- **libsodium23** est nécessaire au cryptage Python Desktop ; la PWA utilise ses propres dépendances WASM/npm.
+- **FastAPI/Uvicorn** sont nécessaires au mode serveur FastAPI, pas au mode stdlib.
+- **cloudflared, Tailscale ou Caddy** sont des choix d’exposition HTTPS, pas des dépendances du chiffrement.
+- **OpenRouter** n’est nécessaire que pour la transcription IA de la PWA ; sa clé API est facultative et sensible.
+- **gh** est facultatif pour la vérification des releases Desktop ; il ne sert pas au chiffrement.
+
+## 3. Architecture du dépôt
+
+```text
+Noteorsync/
+├── .github/workflows/ci.yml       # CI Python, PWA, FastAPI/Uvicorn et audits
+├── package.json / bun.lock        # workspace npm et dépendances crypto partagées
+├── web/                           # PWA actuelle
+│   ├── public/
+│   │   ├── icon.svg / favicon.svg # icônes sources
+│   │   ├── _headers               # CSP, permissions et cache Cloudflare
+│   │   └── sw-sync.js             # Background Sync des mises à jour
+│   ├── src/
+│   │   ├── App.tsx                # montage PWA, auto-sync et update manager
+│   │   ├── components/            # notes, Markdown, graphe, calendrier, Sync, Settings…
+│   │   ├── db/index.ts            # Dexie/IndexedDB, outbox, révisions et conflits
+│   │   ├── services/
+│   │   │   ├── openrouter.ts      # transcription IA facultative
+│   │   │   └── updates.ts         # centre de mises à jour PWA
+│   │   └── sync/
+│   │       ├── crypto.ts / crypto.worker.ts
+│   │       ├── vault.ts           # coffre en RAM et verrouillage
+│   │       ├── engine.ts          # push/pull, DAG, médias NTRM1
+│   │       ├── autoSync.ts        # synchro automatique PWA
+│   │       ├── syncCoordinator.ts # promesse partagée manuel/auto
+│   │       └── __tests__/         # tests crypto, DB, sécurité, E2E et auto-sync
+│   ├── vite.config.ts             # version.json, PWA, Workbox et NetworkOnly API
+│   └── wrangler.toml              # configuration Pages (dist)
+├── sync-server/
+│   ├── app/main.py                # API FastAPI /healthz et /api/v1/*
+│   ├── app/stdlib_server.py       # repli HTTP/1.1 sans dépendance tierce
+│   ├── app/services/sync_service.py
+│   ├── app/storage/database.py    # SQLite WAL serveur
+│   ├── tests/test_fastapi_uvicorn.py
+│   ├── compose.yaml / Dockerfile  # déploiement Docker
+│   ├── Caddyfile.example          # TLS optionnel
+│   ├── pyproject.toml             # FastAPI/Uvicorn/Pydantic, version 1.1.0
+│   └── scripts/backup.sh          # sauvegarde cohérente WAL + blobs
+├── sync-server-manager/
+│   ├── main.py / manager_core.py  # CLI et gestion Compose/HTTP
+│   ├── gui_pyqt.py / gui_web.py   # GUI native ou repli Web local
+│   ├── scripts/check_deps.sh      # vérifications des prérequis
+│   └── packaging/                 # construction du .deb de l’assistant
+├── sync/desktop/
+│   ├── crypto.py                  # libsodium.so.23 via ctypes
+│   ├── sqlite_sync_adapter.py     # migration SQLite v1 → v2 WAL
+│   └── engine.py                  # moteur E2EE Desktop, HTTP, DAG et NTRM1
 ├── docs/
-│   ├── DEPLOYMENT.md                 # Guide pas à pas (Serveur, Mobile Cloudflare Pages, Desktop)
-│   └── sync/                         # Architecture, Crypto, Protocole, Modèle, Audits, Exploitation & Préprod
-└── tests/
-    ├── crypto-vectors/               # Vecteurs croisés Python <-> TypeScript (HKDF, Argon2id, XChaCha20, NTRM1)
-    └── python/                       # Suite unittest (25 tests : crypto, Desktop WAL, sécurité adversariale, E2E, manager)
+│   ├── DEPLOYMENT.md              # guide de déploiement
+│   ├── screenshots/               # captures versionnées des README
+│   └── sync/                      # spécifications, crypto, protocole et audits
+├── tests/
+│   ├── crypto-vectors/            # vecteurs Python ↔ TypeScript
+│   └── python/                    # unittest Python, sécurité et E2E
+└── README.md / CONTEXT.md / CHANGELOG.md
 ```
 
----
+Le dossier `web/` de l’ancien dépôt **Noteor Desktop** est une version web historique. La PWA avec Sync et centre de mises à jour est uniquement celle de **Noteorsync/web/**.
 
-## Fonctionnalités implémentées (v1.1.0)
+## 4. Modèle de données et cryptographie
 
-### 1. Application Web / Mobile PWA (`web/`)
-- Création / édition Markdown avec barre d'outils, aperçu temps réel, auto-sauvegarde et liens internes `[[Titre|@uuid]]`
-- Catégories colorées, dossiers, tags normalisés avec déduplication Unicode, sélection multiple et corbeille
-- Filtres de recherche (texte, type, date, catégorie, dossier, tag), vue graphe interactive (`GraphView`) et vue calendrier (`CalendarView`)
-- Enregistrement vocal, capture/import d'images, export/import JSON et transcription audio via OpenRouter
-- **Coffre & Sync E2EE (`SyncModal.tsx`, `ConflictResolver.tsx`)** :
-  - Dérivation Argon2id déportée dans un Web Worker (`crypto.worker.ts`)
-  - Clés maintenues en RAM uniquement avec verrouillage par inactivité et effacement mémoire (`vault.ts`)
-  - Clé de secours 256 bits (`VSK`), jumelage inter-appareils par QR code / JSON (HMAC + enveloppe éphémère)
-  - Résolution visuelle des conflits par DAG de révisions (`Garder locale`, `Prendre distante`, `Garder les deux`, `Fusionner`)
-  - Révocation d'appareil avec rotation d'époque cryptographique (`X25519 crypto_box_seal`)
-- **Déploiement Cloudflare Pages** : configuration prête dans `web/wrangler.toml` et `web/public/_headers` (CSP incluant `'wasm-unsafe-eval'`, exclusion Workbox `NetworkOnly` sur `/api/v1/*`)
+### Côté PWA
 
-### 2. Serveur relais & Assistant graphique `.deb` (`sync-server/` & `sync-server-manager/`)
-- **Relais aveugle (`sync-server/`)** : FastAPI + SQLite WAL (ou `stdlib_server.py` sans dépendance externe), transport de médias chiffrés par blocs `NTRM1` (`crypto_secretstream_xchacha20poly1305`), Docker Compose (`noteor-sync` + `caddy` optionnel) et sauvegarde à chaud (`scripts/backup.sh`)
-- **Assistant `.deb` (`noteor-sync-manager`)** :
-  - Reprend le thème Indigo/Slate (`#4F46E5` / `#F9FAFB`) et l'icône Noteor (`web/public/icon.svg`)
-  - Vérifie les prérequis système via `scripts/check_deps.sh` (Docker CLI, accès démon Docker, `docker compose` / `docker-compose`, `curl`, fichiers `sync-server/`, port local)
-  - Met à jour de façon paramétrable `sync-server/compose.yaml` (`NOTEOR_DATA_DIR`, `NOTEOR_CORS_ORIGINS` avec fusion de l'URL Cloudflare Pages, port local)
-  - Pilote le conteneur (`docker compose up -d --build noteor-sync`, `restart`, `stop`, `ps`), vérifie `/healthz` (`{"status":"ok","version":"1.1.0"}`) et affiche/filtre les logs Docker (dont suivi `logs -f`)
-  - Génère le paquet Debian `sync-server-manager/dist/noteor-sync-manager_1.1.0_all.deb` via `build_deb.sh`
+Dexie/IndexedDB stocke les notes, catégories, dossiers, tags, pièces jointes et les tables Sync :
 
-### 3. Modules Desktop Python (`sync/desktop/`)
-- Intégrables directement dans le dépôt PyQt6 local (`Noteor` Desktop) sans compilation C (`libsodium.so.23` via `ctypes`)
-- Migration SQLite v1 → v2 WAL (`sync_id` UUID v4, dates UTC RFC 3339, Wikilinks `[[Titre|@uuid]]`)
+- `sync_operations` : outbox des mutations ;
+- `sync_revisions` : révisions et DAG ;
+- `sync_conflicts` : conflits à résoudre ;
+- `sync_pending_ops` : dépendances manquantes à résoudre ;
+- `sync_tombstones` : suppressions propagées ;
+- `sync_state` : curseur `server_seq`, epoch de clé, appareil et état local.
 
-### 4. Durcissement préproduction & CI (`2026-11-20`)
-- **CI GitHub Actions (`.github/workflows/ci.yml`)** : matrice Python `3.11`/`3.12`, TS/Vitest/PWA build, suite `pytest` FastAPI/Uvicorn et audits (`bun audit --production`, `pip-audit`, invariants statiques) avec actions épinglées par SHA et permissions `contents: read`.
-- **Sécurité E2EE & HTTP** : confinement `_safe_attachment_dest` anti-Path Traversal côté Desktop ; commit SQLite du verrouillage `failed_attempts`/`status='locked'` au 5e échec pairing ; bornes Argon2id (`<= 524288 KiB`, `t<=20`), clés X25519 `32` octets et `memset` C ; vérification `vault_id` & monotonie `server_seq` au pull ; CORS restreint (`NOTEOR_ENV=production` refuse `*`), plafonds HTTP `413` (`16 MiB` JSON / `4 MiB` PUT) avec streaming, rejet `400` des timestamps sans fuseau horaire.
-- **Documentation & verdict** : `docs/sync/NOTEOR_SYNC_OPERATIONS.md`, `NOTEOR_SYNC_PREPRODUCTION_BASELINE.md` et `NOTEOR_SYNC_PREPRODUCTION_REPORT.md` (statut actuel **`NON VALIDÉ`** tant que `sync-server/tests/test_fastapi_uvicorn.py` et `.github/workflows/ci.yml` n'ont pas tourné hors de ce conteneur).
+Les identifiants sont des UUID v4 (`sync_id`), les dates sont en UTC RFC 3339 et les wikilinks utilisent `[[Titre|@uuid]]`. Les tags sont normalisés avec déduplication Unicode.
 
----
+### Côté Desktop
 
-## Rappel — Socle historique Noteor Desktop (dépôt PyQt6 local)
+La base locale reste `~/.local/share/Noteor/notes.db`, en WAL après migration. Les tables métier historiques sont `folders`, `categories`, `notes`, `tags`, `note_tags` et `attachments` ; les tables Sync ajoutent les opérations, révisions, conflits, dépendances, tombstones et état.
 
-> L'application PyQt6 Desktop complète réside dans le dépôt Desktop séparé ; ce dépôt embarque son module `sync/desktop/` ainsi que les rappels techniques suivants issus des sessions initiales :
-> - **Base locale** : `~/.local/share/Noteor/notes.db` (tables `notes`, `categories`, `tags`, `note_tags`, `attachments` migrées en v2 WAL par `DesktopSyncDatabase`).
-> - **Rôles `QListWidgetItem`** : `UserRole + 0..5` (`ROLE_NOTE_ID`, `ROLE_DATE`, `ROLE_CAT_COLOR`, `ROLE_AUDIO`, `ROLE_IMAGE`, `ROLE_VIDEO`).
-> - **Audio / Capture / Webcam sous Linux** : backend primaire `arecord`/`aplay` (ALSA) avec repli `sounddevice` ; capture d'écran Wayland via portail XDG D-Bus (ou `QT_QPA_PLATFORM=xcb`) ; webcam MP4 via `ffmpeg -f v4l2` (`SIGINT`).
+### Primitives partagées
 
----
+- **Argon2id** pour la dérivation de clé, exécuté dans un Web Worker côté PWA et avec plafonds côté Python.
+- **HKDF-SHA-256** pour la hiérarchie de clés.
+- **XChaCha20-Poly1305** pour le chiffrement authentifié.
+- **X25519 `crypto_box_seal`** pour les enveloppes asymétriques et la révocation/rotation d’époque.
+- **NTRM1** avec `crypto_secretstream_xchacha20poly1305` pour les médias chunkés.
+- Coffre en RAM uniquement côté PWA, verrouillage par inactivité et effacement mémoire.
+- Clé de secours **VSK 256 bits** à conserver hors de l’appareil ; elle ne doit jamais être commitée.
 
-## Commandes de vérification et de build
+Le serveur relais ne reçoit pas la VSK ni le contenu en clair. Il stocke des opérations et blobs chiffrés, avec SQLite WAL et une API `/api/v1/*`.
+
+## 5. Fonctionnalités PWA implémentées
+
+### Notes, Markdown et organisation
+
+- [x] Éditeur Markdown avec barre de formatage, aperçu temps réel et auto-sauvegarde.
+- [x] Wikilinks `[[Titre|@uuid]]`, backlinks automatiques et navigation.
+- [x] Graph view interactive (zoom, déplacement, ouverture) et calendrier mensuel/hebdomadaire avec glisser-déposer.
+- [x] Catégories colorées, dossiers, tags normalisés, filtres texte/type/date/catégorie/dossier/tag.
+- [x] Sélection multiple, opérations groupées, corbeille, restauration et export/import JSON.
+- [x] Enregistrement vocal, capture/import d’images, lecteur audio et transcription OpenRouter facultative.
+- [x] Aide contextuelle et icônes d’interface.
+
+### Coffre, jumelage et conflits
+
+- [x] Création d’un coffre chiffré et génération d’une clé de secours 256 bits.
+- [x] Jumelage QR/JSON avec HMAC et enveloppe éphémère.
+- [x] Gestion des appareils, révocation et rotation d’époque cryptographique.
+- [x] Détection des conflits par DAG sans écrasement silencieux.
+- [x] Résolution : **Garder locale**, **Prendre distante**, **Garder les deux**, **Fusionner**.
+- [x] Verrouillage du pairing après les échecs et contrôle de `vault_id`/monotonie `server_seq`.
+
+## 6. Synchronisation automatique PWA
+
+Fichiers principaux : `web/src/sync/autoSync.ts`, `web/src/sync/syncCoordinator.ts`, `web/src/App.tsx` et `web/src/components/SyncModal.tsx`.
+
+- Déclenchement après modification avec **debounce de 1000 ms**.
+- Poll des opérations en attente toutes les **2000 ms**.
+- Vérification périodique toutes les **30000 ms** lorsque le document est visible.
+- Reprise réseau toutes les **15000 ms** par défaut.
+- Déclencheurs supplémentaires : `online`, `focus` et `visibilitychange` au retour au premier plan.
+- Le bouton manuel **Synchroniser maintenant** et l’automatisation utilisent `syncVaultSession()` et partagent la **même promesse en cours** pour un couple coffre/appareil.
+- Une autre session de coffre en cours est refusée pour éviter les opérations push/pull concurrents.
+- Les erreurs réseau (`fetch`, offline, timeout, connection) sont retentées.
+- Les erreurs HTTP, d’authentification ou de données mettent l’automatisation en pause jusqu’à une action manuelle.
+- Le service worker ne met pas en cache les appels `/api/v1/*` : ils restent en `NetworkOnly`.
+
+## 7. Centre de mises à jour PWA
+
+Fichiers principaux : `web/src/services/updates.ts`, `web/src/components/Settings.tsx`, `web/vite.config.ts` et `web/public/sw-sync.js`.
+
+### Informations affichées
+
+Dans **Paramètres → Système et mises à jour** :
+
+- version installée et commit ;
+- date de release et date de build ;
+- dernière date de vérification ;
+- dernière version connue lorsque `version.json` est lisible ;
+- état de disponibilité ou de rechargement d’une mise à jour.
+
+### Actions et automatisation
+
+- Bouton **Vérifier les mises à jour**.
+- Bouton **Forcer la mise à jour**.
+- `version.json` généré pendant le build Vite avec `version`, `commit`, `releaseDate` et `buildDate`.
+- Vérifications automatiques toutes les **5 minutes** application ouverte.
+- Vérification du service worker toutes les **60 secondes**.
+- Background Sync avec le tag `noteor-update-check` quand le navigateur le propose.
+- `skipWaiting: true`, `clientsClaim: true`, `injectRegister: false`.
+- `version.json` est en `NetworkOnly` pour éviter une lecture en cache.
+- La détection de nouveau build compare le commit installé au commit de `version.json`.
+
+**Limitation importante :** Background Sync et l’exécution en arrière-plan ne sont pas garantis par tous les navigateurs. **iOS peut suspendre ces vérifications lorsque la PWA est fermée** ; les boutons manuels restent le recours fiable.
+
+## 8. Serveur relais et assistant graphique
+
+### Serveur
+
+- API FastAPI (`/healthz`, `/api/v1/*`) et alias de santé selon la spécification.
+- Serveur stdlib HTTP/1.1 de repli sans dépendance tierce.
+- SQLite WAL pour les opérations et stockage de blobs pour les médias `NTRM1`.
+- Docker Compose avec service `noteor-sync`, volume `noteor_sync_data:/data` et liaison locale `127.0.0.1:8787`.
+- Caddy optionnel pour TLS si les ports 80/443 sont exposés.
+- Sauvegarde à chaud avec `sync-server/scripts/backup.sh` (copie cohérente SQLite + blobs).
+
+### Durcissement HTTP et sécurité
+
+- CORS local par défaut limité à `localhost:3000`/`127.0.0.1:3000` ; `NOTEOR_ENV=production` refuse `*`.
+- `NOTEOR_CORS_ORIGINS` doit contenir l’origine exacte de la PWA.
+- Plafonds **16 MiB** pour JSON et **4 MiB** par chunk média, avec réponses `413`.
+- En-têtes `X-Content-Type-Options: nosniff` et `Cache-Control: no-store`.
+- Rejet des horodatages sans fuseau horaire et validation stricte de la pagination.
+- Confinement anti-path traversal pour les pièces jointes Desktop.
+- Verrouillage/commit du pairing après le cinquième échec.
+- Plafonds Argon2id, validation des clés X25519 de 32 octets et mise à zéro des tampons C sensibles.
+- Contrôle de `vault_id` et monotonie stricte `server_seq > last_seen_seq` au pull.
+
+### Assistant `noteor-sync-manager`
+
+- Interface PyQt6 avec thème Noteor et repli Web UI locale sans dépendance graphique.
+- Vérification de Docker CLI, démon Docker, Docker Compose, `curl`, fichiers `sync-server/` et port local.
+- Édition paramétrable de `NOTEOR_DATA_DIR`, `NOTEOR_CORS_ORIGINS` et du port.
+- Commandes `up`, `restart`, `stop`, `ps`, test `/healthz` et lecture/filtrage des logs Docker.
+- Construction du paquet avec `sync-server-manager/packaging/build_deb.sh` ; le `.deb` généré n’est pas à committer.
+
+## 9. Intégration Desktop réelle
+
+Le Desktop complet est dans **Noteor**, pas dans Noteorsync. Les modules de Noteorsync ont été intégrés dans `Noteor/sync/` et reliés par `Noteor/sync_database.py`, `Noteor/sync_runtime.py` et `Noteor/ui/main_window.py`.
+
+Comportement Desktop :
+
+- migration SQLite v1 → v2 WAL avec UUID, dates UTC, wikilinks et outbox ;
+- synchro après sauvegarde avec debounce **1500 ms** ;
+- poll des opérations en attente toutes les **5000 ms** ;
+- période automatique **30000 ms** ;
+- reprise réseau **15000 ms** par défaut ;
+- worker Qt sans blocage pour la synchro automatique ;
+- bouton manuel **Synchroniser maintenant** et **`F6`** conservés ;
+- compte rendu de destination, coffre/appareil, canal chiffré, opérations/médias et conflits ;
+- **Paramètres → Informations système…** avec version, date de sortie, dernière vérification, dernière release via `gh` et commande `sudo apt` manuelle.
+
+Le Desktop utilise `libsodium23` via `ctypes`, sans PyNaCl ni compilateur C. Le paquet Debian déclare notamment `python3`, `libsodium23`, `alsa-utils`, `python3-dbus` et `python3-gi` ; `ffmpeg`, `python3-markdown` et `python3-pil` sont recommandés.
+
+**Limitation actuelle :** le QR/JSON Desktop est importé par la CLI `sync_runtime.py join` dans l’environnement de test ; il n’y a pas encore de bouton QR dans l’UI PyQt6.
+
+## 10. Déploiement et état d’exploitation
+
+### Cloudflare Pages
+
+- Déploiement par **intégration Git** de Cloudflare Pages, pas par Wrangler direct dans le compte courant.
+- Racine `/`, commande `npm install && npm run build`, sortie `web/dist`, Node.js 22.
+- URL de production actuelle : **https://noteorsync.pages.dev**.
+- `web/public/_headers` fournit CSP avec `'wasm-unsafe-eval'` pour libsodium WASM, permissions micro/caméra et règles de cache.
+- `web/vite.config.ts` exclut `/api/v1/*` du cache avec `NetworkOnly` et génération de `version.json`.
+- Le dernier build connu a produit `version.json`, `sw.js` et `sw-sync.js` ; le commit affiché dans `version.json` correspond au dernier build Cloudflare.
+
+### Serveur local
+
+- Santé locale : `curl -fsS http://127.0.0.1:8787/healthz` → `{"status":"ok","version":"1.1.0"}`.
+- `/` n’est pas une interface web ; une réponse `{"detail":"Not Found"}` sur `/` ne signifie pas que le serveur est en panne.
+- Le conteneur de test `noteor-sync-server` était sain avec le réseau hôte du Compose de test et le volume `noteor-local_noteor_sync_data:/data`.
+- Le serveur doit être exposé en HTTPS pour le mobile via Cloudflare Tunnel, Tailscale Serve ou Caddy.
+
+### Tunnel et DNS
+
+- Un tunnel quick Cloudflare `trycloudflare.com` a été utilisé pour tester le mobile.
+- Son premier `NXDOMAIN` était un délai de propagation DNS, pas un échec définitif.
+- Cette URL est **temporaire**, sans garantie de disponibilité ; ne pas en faire un point d’accès permanent.
+- Le tunnel nommé de connexion a été arrêté après les essais.
+- Le domaine `swinux.ch` et ses **93 entrées DNS** n’ont pas été importés dans Cloudflare. Ne pas importer/migrer cette zone pour Noteor ; le test quick ne nécessite pas cette migration.
+
+### Sauvegardes et données
+
+- Desktop : sauvegarder `~/.local/share/Noteor/notes.db` et `media/`.
+- Serveur : sauvegarder le volume SQLite WAL et les blobs avec `scripts/backup.sh`.
+- PWA : IndexedDB reste local au navigateur ; exporter les notes si nécessaire.
+- Les bases, médias, coffres, clés, jetons et QR réels ne doivent jamais être versionnés.
+
+### Mise en route et dépannage réseau
+
+1. Démarrer le serveur et son exposition HTTPS, puis vérifier `/healthz`.
+2. Dans la PWA, ouvrir **Paramètres → Synchronisation E2EE** et créer un coffre avec l’URL HTTPS du serveur et un mot de passe fort.
+3. Conserver la clé de secours 256 bits hors de l’appareil, puis créer une note ou un média pour tester la synchro automatique ou manuelle.
+4. Jumeler un second appareil avec **Jumelage QR** et approuver le JSON depuis le premier appareil. Le Desktop utilise actuellement la CLI `sync_runtime.py join`.
+5. Utiliser **Paramètres → Système et mises à jour** pour vérifier ou forcer une mise à jour PWA.
+
+Dépannage :
+
+- **`Failed to fetch` sur mobile** : `localhost` et `127.0.0.1` désignent le téléphone, pas le PC. Utiliser l’URL HTTPS du serveur/tunnel et vérifier le CORS.
+- **`http://localhost:8787` sur mobile** : adresse inadaptée au téléphone ; elle ne vaut que pour un client sur le poste local.
+- **`{"detail":"Not Found"}` sur `/`** : la racine n’est pas une page web ; utiliser `/healthz` ou les routes `/api/v1/*`.
+- **Erreur CORS** : ajouter l’origine exacte de la PWA à `NOTEOR_CORS_ORIGINS` et redémarrer le serveur.
+- **PWA HTTPS appelant du HTTP** : le contenu mixte est bloqué ; utiliser Cloudflare Tunnel, Tailscale Serve ou Caddy avec HTTPS.
+
+## 11. CI, tests et vérifications
+
+### CI GitHub Actions
+
+Le workflow `.github/workflows/ci.yml` comprend :
+
+- matrice Python **3.11/3.12** pour compilation, lint Ruff et tests unittest ;
+- TypeScript, Vitest et build PWA avec Node.js 22 ;
+- tests FastAPI/Uvicorn avec `pytest` ;
+- audits JS avec Bun et Python avec `pip-audit` ;
+- invariants statiques de sécurité et hygiène des secrets ;
+- actions épinglées par SHA, permissions `contents: read`, timeouts et concurrence.
+
+### Vérifications déjà réalisées avant cette documentation
+
+- PWA : **26 tests Vitest réussis**, dont les tests du centre de mises à jour.
+- Build PWA de production réussi avec `version.json`, `sw.js` et `sw-sync.js`.
+- Desktop : **4 tests unittest réussis** et tests Qt de fumée auto-sync/`F6` et paramètres système.
+- Serveur/CI : le run GitHub Actions `52998536988` et le contrôle Cloudflare Pages avaient réussi avant cette mise à jour documentaire.
+- Release Desktop `v1.3.0` : paquet validé, asset GitHub et téléchargement identique, SHA-256 `425a34f44d696bad6414e7117bf0e8d901871ea0064deaa870576481da134e70`.
+
+Après le push de cette documentation, vérifier la nouvelle exécution CI et le déploiement Cloudflare Pages.
+
+### Commandes de vérification
 
 ```bash
-# 1. Build et lint du frontend PWA
+cd /home/patrick/Documents/AISTUDIO/Projet/Noteorsync
 npm install
 npm run lint
 npm run build
-
-# 2. Suite de tests TypeScript / E2E live (Vitest : 4 fichiers / 16 tests)
 npx vitest run
-
-# 3. Suite de tests Python (25 tests : crypto, adaptateur Desktop, sécurité adversariale, serveur stdlib, sync-manager)
-python3 -m unittest discover -s tests/python -v
-
-# 4. Suite FastAPI + Uvicorn (à exécuter sur hôte Linux ou CI avec sync-server[dev])
-pip install -e "./sync-server[dev]" && pytest -v sync-server/tests
-
-# 5. Audit dépendances JS runtime (0 vulnérabilité sur 231 paquets)
+sync-server/.venv/bin/python -m unittest discover -s tests/python -v
+sync-server/.venv/bin/pytest -v sync-server/tests
 bun audit --production --audit-level=low
 
-# 6. Construire le paquet .deb de l'assistant serveur
-bash sync-server-manager/packaging/build_deb.sh
+cd /home/patrick/Documents/AISTUDIO/Projet/Noteor
+.venv/bin/python -m unittest discover -s tests -v
+env -u LD_LIBRARY_PATH .venv/bin/python -m py_compile config.py
+env -u LD_LIBRARY_PATH bash packaging/build_deb.sh
 ```
+
+## 12. Historique des principales étapes
+
+- Version web React/PWA initiale et icônes.
+- Wikilinks UUID et en-têtes de sécurité.
+- Synchronisation E2EE initiale et serveur relais.
+- Assistant graphique Noteor Sync Manager.
+- Spécifications v1.1 et vecteurs cryptographiques croisés.
+- Durcissement de la validation des entrées et des tests adversariaux.
+- Mise en place puis mise à jour des GitHub Actions.
+- Ignore des artefacts Python/Node et correctif de dépendance `cross-spawn`.
+- Correction CORS pour l’origine PWA.
+- Synchronisation automatique PWA, avec coordination manuelle/automatique.
+- Centre de mises à jour PWA et `version.json`.
+- Synchronisation automatique Desktop et informations système Desktop.
+- Releases Desktop `v1.0.0`, `v1.1.0`, `v1.2.0` et `v1.3.0` dans le dépôt Noteor.
+- Documentation README/CONTEXT/CHANGELOG actualisée dans les deux dépôts le 2026-12-31.
+
+## 13. Bugs et difficultés résolus
+
+1. **CORS PWA refusé** : origine PWA autorisée côté serveur et Desktop de test.
+2. **Conflit `libstdc++.so.6` avec Qt** : utiliser `env -u LD_LIBRARY_PATH` pour les builds/Qt concernés.
+3. **Wrangler direct « Project not found »** : utiliser l’intégration Git Cloudflare Pages avec les accès du compte courant.
+4. **Ancien Netlify sans Sync** : ne pas l’utiliser ; la PWA de référence est Cloudflare Pages.
+5. **Tunnel quick initialement en NXDOMAIN** : délai de propagation DNS, puis résolution et tests CORS/santé réussis.
+6. **iOS arrière-plan** : limitation assumée et boutons manuels conservés.
+7. **Anciens exemples de dépôt/URL** : les README et CONTEXT distinguent désormais Noteor Desktop et Noteorsync.
+
+## 14. Prochaines étapes et travail restant
+
+1. **Choisir un point d’accès HTTPS durable** pour le mobile : tunnel Cloudflare nommé, Tailscale Serve ou Caddy ; le tunnel quick est seulement pour les tests.
+2. **Mettre à jour la configuration CORS** avec l’URL exacte de la PWA après tout changement d’URL et redémarrer le serveur.
+3. **Tester la restauration** des sauvegardes Desktop et serveur, pas seulement leur création.
+4. **Intégrer éventuellement le QR/JSON dans l’UI Desktop** ; actuellement le jumelage Desktop documenté passe par la CLI de test.
+5. **Mises à jour Desktop et paquet** : l’installation reste manuelle avec `sudo apt`. Un dépôt APT ou une mise à jour automatique privilégiée serait un travail futur, pas une fonction livrée. Auditer les `Depends` du `.deb` : le lanceur utilise le `python3` système et PyQt6 doit être disponible (`python3-pyqt6` si absent).
+6. **iOS** : conserver les boutons manuels et ne pas promettre de mises à jour automatiques garanties en arrière-plan.
+7. **Rapport de préproduction** : le document historique `NOTEOR_SYNC_PREPRODUCTION_REPORT.md` porte encore le verdict daté `NON VALIDÉ`. Les tests FastAPI/Uvicorn et la CI ont depuis été exécutés ; actualiser le rapport formel si un verdict de production est demandé.
+8. **Documents historiques** : `docs/DEPLOYMENT.md` et le `TESTING.md` de Noteor ont été alignés sur la procédure actuelle. Les spécifications et rapports dans `docs/sync/` peuvent conserver des exemples datés Netlify/`noteor-pwa.pages.dev` ; ne pas les utiliser comme installation courante sans tenir compte de leur date d’audit.
+9. **Release Noteorsync** : aucun tag/release GitHub n’existe dans ce dépôt. Ne créer une release que sur demande explicite et distincte de `Noteor v1.3.0`.
+10. **Anciennes suggestions non livrées** : Whisper local, raccourcis pour les pièces jointes, tris supplémentaires et thème sombre restent des idées non priorisées. L’export PDF Desktop est déjà implémenté ; l’export HTML n’est pas un livrable actuel.
+
+## 15. Règles de sécurité et de versionnement
+
+- Ne jamais committer de VSK, jeton, clé privée, QR réel, base SQLite, média, configuration de coffre ou secret OpenRouter.
+- Ne pas versionner `.venv/`, `venv/`, `node_modules/`, `web/dist/`, `__pycache__/`, `.pyc`, `.db*`, `.wav`, `.mp4` ou `.deb`.
+- Les captures `docs/screenshots/*.png` et les icônes SVG sources sont des assets documentaires autorisés.
+- Ne pas copier dans un dépôt public les captures de test contenant des identifiants de coffre ou d’appareil.
+- Conserver les clés sur les appareils, utiliser HTTPS, restreindre le CORS et sauvegarder les données chiffrées.
