@@ -15,9 +15,11 @@ import {
   X,
   Trash2,
   UserPlus,
+  HelpCircle,
 } from 'lucide-react';
 import { db } from '../db';
 import ConflictResolver from './ConflictResolver';
+import SyncGuide from './SyncGuide';
 import type { ServerDeviceInfo, SyncProgress } from '../sync/engine';
 import { syncVaultSession } from '../sync/syncCoordinator';
 import {
@@ -66,6 +68,7 @@ export default function SyncModal({ onClose, embedded = false }: Props) {
   const [qrInput, setQrInput] = useState('');
   const [recoveryInput, setRecoveryInput] = useState('');
   const [showRecoverForm, setShowRecoverForm] = useState(false);
+  const [showGuide, setShowGuide] = useState(false);
 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -283,6 +286,16 @@ export default function SyncModal({ onClose, embedded = false }: Props) {
       setBusy(false);
     }
   }
+
+  const guideModal = showGuide ? (
+    <SyncGuide
+      onClose={() => setShowGuide(false)}
+      onOpenPairing={session ? () => {
+        setShowGuide(false);
+        setTab('pairing');
+      } : undefined}
+    />
+  ) : null;
 
   const contentBody = (
     <div className="space-y-5">
@@ -749,18 +762,29 @@ export default function SyncModal({ onClose, embedded = false }: Props) {
 
   if (embedded) {
     return (
-      <section className="space-y-3">
-        <div className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-lg bg-indigo-100 flex items-center justify-center">
-            <Shield size={16} className="text-indigo-600" />
+      <>
+        <section className="space-y-3">
+          <div className="flex items-center gap-2">
+            <div className="w-8 h-8 rounded-lg bg-indigo-100 flex items-center justify-center">
+              <Shield size={16} className="text-indigo-600" />
+            </div>
+            <div className="flex-1">
+              <h2 className="text-sm font-semibold text-gray-800">Synchronisation E2EE</h2>
+              <p className="text-xs text-gray-500">Chiffrement de bout en bout (XChaCha20-Poly1305)</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowGuide(true)}
+              className="min-h-[44px] px-3 rounded-xl border border-indigo-200 text-indigo-700 text-xs font-semibold flex items-center gap-1.5"
+              aria-label="Ouvrir le guide de synchronisation"
+            >
+              <HelpCircle size={16} /> Guide
+            </button>
           </div>
-          <div>
-            <h2 className="text-sm font-semibold text-gray-800">Synchronisation E2EE</h2>
-            <p className="text-xs text-gray-500">Chiffrement de bout en bout (XChaCha20-Poly1305)</p>
-          </div>
-        </div>
-        {contentBody}
-      </section>
+          {contentBody}
+        </section>
+        {guideModal}
+      </>
     );
   }
 
@@ -771,6 +795,14 @@ export default function SyncModal({ onClose, embedded = false }: Props) {
         <div className="flex items-center gap-2 pb-3 mb-4 border-b border-gray-100">
           <Shield size={18} className="text-indigo-600" />
           <h2 className="text-base font-semibold text-gray-900 flex-1">Synchronisation Noteor</h2>
+          <button
+            type="button"
+            onClick={() => setShowGuide(true)}
+            className="p-2 rounded-lg text-indigo-600 active:bg-indigo-50"
+            aria-label="Ouvrir le guide de synchronisation"
+          >
+            <HelpCircle size={20} />
+          </button>
           {onClose && (
             <button onClick={onClose} className="p-2 text-gray-400 active:text-gray-700" aria-label="Fermer">
               <X size={20} />
@@ -779,6 +811,7 @@ export default function SyncModal({ onClose, embedded = false }: Props) {
         </div>
         {contentBody}
       </div>
+      {guideModal}
     </div>
   );
 }

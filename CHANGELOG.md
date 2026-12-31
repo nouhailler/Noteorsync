@@ -8,6 +8,7 @@ Toutes les évolutions notables de **Noteor** sont documentées dans ce fichier.
 
 ### Ajouté
 
+- **Aide guidée de synchronisation PWA** dans `web/src/components/SyncGuide.tsx` et `web/src/sync/guide.ts`, accessible depuis le bouton **Guide**, avec scénarios pour nouveau PC, coffre existant, création de coffre et dépannage.
 - **Synchronisation PWA automatique** dans `web/src/sync/autoSync.ts` et `web/src/sync/syncCoordinator.ts` :
   - après modification, au retour en ligne, au focus et au retour au premier plan ;
   - poll des opérations en attente, vérification périodique, debounce et reprise réseau ;

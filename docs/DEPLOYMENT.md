@@ -168,7 +168,7 @@ Pour synchroniser avec un coffre PWA existant :
 3. Approuver et envoyer les clés depuis la PWA.
 4. Lancer le Desktop avec le même environnement/`HOME` de test, puis utiliser **Synchroniser maintenant** ou `F6`.
 
-Le Desktop refuse de mélanger une base contenant un autre coffre. Pour un test isolé, utiliser un nouveau `NOTEOR_TEST_HOME`. Le bouton QR dans l’UI PyQt6 n’est pas encore intégré ; la CLI est le chemin actuel.
+Le Desktop refuse de mélanger une base contenant un autre coffre. Pour un test isolé, utiliser un nouveau `NOTEOR_TEST_HOME`. Le bouton QR dans l’UI PyQt6 n’est pas encore intégré ; la CLI est le chemin actuel. L’assistant **Synchronisation → Assistant guidé…** et le bouton **Guide** de la PWA expliquent cette procédure étape par étape.
 
 Le fichier de configuration contient des clés et jetons. Il est créé en mode `0600` et ne doit jamais être commité ou partagé.
 

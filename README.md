@@ -139,6 +139,17 @@ Desktop Noteor / autre appareil
 - Le bouton manuel **Synchroniser maintenant** et la synchro automatique partagent la même promesse en cours : pas de double push/pull concurrent.
 - Les erreurs réseau sont retentées ; les erreurs HTTP, d’authentification ou de données demandent une action manuelle.
 
+### Aide guidée de synchronisation
+
+Le bouton **Guide** dans la synchronisation ouvre un parcours pas à pas avec quatre scénarios :
+
+- nouveau PC Desktop ou changement de machine ;
+- synchronisation d’un Desktop déjà jumelé ;
+- création d’un coffre depuis la PWA ;
+- dépannage de `Failed to fetch`, CORS et localhost.
+
+Pour un nouveau Desktop, le guide explique de générer le QR sur l’appareil existant, d’utiliser la même URL HTTPS du serveur, de lancer `sync_runtime.py join`, d’approuver depuis la PWA puis de synchroniser avec `F6`. Il rappelle de ne jamais copier l’ancien `sync-test.json`.
+
 ### Centre « Système et mises à jour »
 
 Dans **Paramètres → Système et mises à jour** :

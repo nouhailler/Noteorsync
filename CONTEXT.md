@@ -53,7 +53,7 @@ Noteorsync/
 │   │   └── sw-sync.js             # Background Sync des mises à jour
 │   ├── src/
 │   │   ├── App.tsx                # montage PWA, auto-sync et update manager
-│   │   ├── components/            # notes, Markdown, graphe, calendrier, Sync, Settings…
+│   │   ├── components/            # notes, Markdown, graphe, calendrier, Sync, SyncGuide, Settings…
 │   │   ├── db/index.ts            # Dexie/IndexedDB, outbox, révisions et conflits
 │   │   ├── services/
 │   │   │   ├── openrouter.ts      # transcription IA facultative
@@ -63,6 +63,7 @@ Noteorsync/
 │   │       ├── vault.ts           # coffre en RAM et verrouillage
 │   │       ├── engine.ts          # push/pull, DAG, médias NTRM1
 │   │       ├── autoSync.ts        # synchro automatique PWA
+│   │       ├── guide.ts           # contenu des scénarios d’aide guidée
 │   │       ├── syncCoordinator.ts # promesse partagée manuel/auto
 │   │       └── __tests__/         # tests crypto, DB, sécurité, E2E et auto-sync
 │   ├── vite.config.ts             # version.json, PWA, Workbox et NetworkOnly API
@@ -164,6 +165,12 @@ Fichiers principaux : `web/src/sync/autoSync.ts`, `web/src/sync/syncCoordinator.
 - Les erreurs réseau (`fetch`, offline, timeout, connection) sont retentées.
 - Les erreurs HTTP, d’authentification ou de données mettent l’automatisation en pause jusqu’à une action manuelle.
 - Le service worker ne met pas en cache les appels `/api/v1/*` : ils restent en `NetworkOnly`.
+
+### Aide guidée PWA
+
+Le bouton **Guide** de `SyncModal` ouvre `SyncGuide.tsx`, alimenté par `web/src/sync/guide.ts`. Le parcours propose quatre scénarios : nouveau PC Desktop, Desktop déjà jumelé, création de coffre et dépannage réseau. Il guide sans modifier la configuration et renvoie vers **Jumelage QR** lorsque le coffre est déverrouillé.
+
+Le scénario de changement de machine explique de générer le QR sur l’appareil existant, d’utiliser la même URL HTTPS du serveur, de lancer `sync_runtime.py join` sur le nouveau Desktop, d’approuver depuis la PWA puis d’utiliser `F6`. Il interdit de copier l’ancien `sync-test.json` et rappelle que `localhost` désigne le téléphone sur mobile.
 
 ## 7. Centre de mises à jour PWA
 
@@ -366,7 +373,7 @@ env -u LD_LIBRARY_PATH bash packaging/build_deb.sh
 1. **Choisir un point d’accès HTTPS durable** pour le mobile : tunnel Cloudflare nommé, Tailscale Serve ou Caddy ; le tunnel quick est seulement pour les tests.
 2. **Mettre à jour la configuration CORS** avec l’URL exacte de la PWA après tout changement d’URL et redémarrer le serveur.
 3. **Tester la restauration** des sauvegardes Desktop et serveur, pas seulement leur création.
-4. **Intégrer éventuellement le QR/JSON dans l’UI Desktop** ; actuellement le jumelage Desktop documenté passe par la CLI de test.
+4. **Jumelage Desktop natif** : les assistants guidés Desktop et PWA documentent déjà le parcours. Si souhaité, intégrer le QR/JSON directement dans l’UI PyQt6 ; actuellement le jumelage Desktop passe par la CLI de test.
 5. **Mises à jour Desktop et paquet** : l’installation reste manuelle avec `sudo apt`. Un dépôt APT ou une mise à jour automatique privilégiée serait un travail futur, pas une fonction livrée. Auditer les `Depends` du `.deb` : le lanceur utilise le `python3` système et PyQt6 doit être disponible (`python3-pyqt6` si absent).
 6. **iOS** : conserver les boutons manuels et ne pas promettre de mises à jour automatiques garanties en arrière-plan.
 7. **Rapport de préproduction** : le document historique `NOTEOR_SYNC_PREPRODUCTION_REPORT.md` porte encore le verdict daté `NON VALIDÉ`. Les tests FastAPI/Uvicorn et la CI ont depuis été exécutés ; actualiser le rapport formel si un verdict de production est demandé.
