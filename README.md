@@ -16,7 +16,9 @@
 
 **PWA publique :** https://noteorsync.pages.dev
 
-**Desktop :** https://github.com/nouhailler/Noteor/releases/tag/v1.3.0
+**Desktop :** https://github.com/nouhailler/Noteor/releases/tag/v1.3.1
+
+> **État documentaire — 2027-01-01 :** la release Desktop courante est `v1.3.1`. Le `main` de Noteor contient également l’onboarding contextuel fusionné après cette release ; il faudra une nouvelle version Desktop pour distribuer ce travail post-release sans modifier l’asset `v1.3.1`.
 
 ---
 
@@ -230,14 +232,16 @@ Installation mobile : ouvrir l’URL dans Safari (iOS) ou Chrome (Android), puis
 
 ### 4. Desktop
 
-Le Desktop est publié séparément dans [Noteor `v1.3.0`](https://github.com/nouhailler/Noteor/releases/tag/v1.3.0) :
+Le Desktop est publié séparément dans [Noteor `v1.3.1`](https://github.com/nouhailler/Noteor/releases/tag/v1.3.1) :
 
 ```bash
-sudo apt install ./noteor_1.3.0_amd64.deb
+sudo apt install ./noteor_1.3.1_amd64.deb
 noteor
 ```
 
-Il faut télécharger le `.deb` depuis la release et utiliser `sudo` manuellement. Pour jumeler le Desktop à un coffre PWA existant, suivre [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) et [`TESTING.md` de Noteor](https://github.com/nouhailler/Noteor/blob/main/TESTING.md) pour le chemin CLI actuellement disponible.
+SHA-256 de l’asset : `a3a49b47b64ca3e88076abec9c6e149701480dc0db61b1d24668b1365496da85`.
+
+Il faut télécharger le `.deb` depuis la release et utiliser `sudo` manuellement. Le `main` de Noteor contient en outre l’onboarding contextuel ajouté après `v1.3.1` ; ce n’est pas un changement de l’asset publié. Pour jumeler le Desktop à un coffre PWA existant, suivre [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) et [`TESTING.md` de Noteor](https://github.com/nouhailler/Noteor/blob/main/TESTING.md) pour le chemin CLI actuellement disponible.
 
 ---
 
@@ -305,6 +309,8 @@ sync-server/.venv/bin/pytest -v sync-server/tests
 bun audit --production --audit-level=low
 ```
 
+**Vérifications locales du 2027-01-01 :** lint TypeScript, **29 tests Vitest**, build PWA de production, **25 tests Python `unittest`** et **3 tests FastAPI/Uvicorn** tous réussis. Le Desktop associé a également validé **9 tests `unittest`** après l’intégration de l’onboarding contextuel.
+
 La CI GitHub Actions couvre la matrice Python 3.11/3.12, TypeScript/Vitest/build PWA, FastAPI/Uvicorn et les audits de sécurité. Les tests adversariaux vérifient notamment CORS, path traversal, anti-rejeu, isolation des coffres, plafonds HTTP et hygiène des secrets.
 
 ---
@@ -317,9 +323,10 @@ La CI GitHub Actions couvre la matrice Python 3.11/3.12, TypeScript/Vitest/build
 - [`docs/sync/`](docs/sync/) — architecture, protocole, crypto, modèle de données, audits et exploitation.
 - [`sync-server-manager/README.md`](sync-server-manager/README.md) — assistant graphique et paquet Debian.
 - [README du Desktop Noteor](https://github.com/nouhailler/Noteor#readme)
+- [CONTEXT et CHANGELOG du Desktop Noteor](https://github.com/nouhailler/Noteor)
 - [Releases du Desktop Noteor](https://github.com/nouhailler/Noteor/releases)
 
-> Noteorsync n’a pas de release GitHub à cette date. La release `v1.3.0` et son `.deb` appartiennent à **Noteor Desktop**.
+> Noteorsync n’a pas de release GitHub à cette date. La release `v1.3.1` et son `.deb` appartiennent à **Noteor Desktop** ; les releases `v1.3.0` et antérieures restent des releases Desktop historiques.
 
 ---
 

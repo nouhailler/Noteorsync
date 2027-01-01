@@ -1,6 +1,6 @@
 # Noteorsync — Contexte du projet
 
-## 1. Vue d’ensemble et état au 2026-12-31
+## 1. Vue d’ensemble et état au 2027-01-01
 
 **Noteorsync** est le dépôt public de l’écosystème de synchronisation Noteor :
 
@@ -15,10 +15,12 @@ L’application **Desktop PyQt6 complète** est dans le dépôt privé séparé 
 - **Version du serveur Sync** : `1.1.0` (`sync-server/pyproject.toml`).
 - **Version de l’assistant serveur** : `1.1.0`.
 - **PWA publique** : https://noteorsync.pages.dev.
-- **Desktop courant** : `Noteor v1.3.0`, release https://github.com/nouhailler/Noteor/releases/tag/v1.3.0.
-- **Tags/releases GitHub de Noteorsync** : aucun à cette date. Ne pas attribuer à Noteorsync la release Desktop `v1.3.0`.
+- **Desktop courant** : `Noteor v1.3.1`, release https://github.com/nouhailler/Noteor/releases/tag/v1.3.1.
+- **Tags/releases GitHub de Noteorsync** : aucun à cette date. Ne pas attribuer à Noteorsync la release Desktop `v1.3.1` ; les releases `v1.3.0` et antérieures restent historiques.
 - **Ancien Netlify** `https://noteor.netlify.app` : version historique sans les modules Sync actuels ; ne pas l’utiliser comme référence.
 - **Licence déclarée** : MIT.
+- **Documentation consolidée le 2027-01-01** : README, CONTEXT et CHANGELOG revus dans les deux dépôts, avec l’historique jusqu’à Desktop `v1.3.1`, les tests actuels et les prochaines étapes.
+- **Source Desktop post-release** : le `main` de Noteor contient l’onboarding contextuel de la PR #2 (`8b4bbc5`, fusion `f0bead2`) après l’asset `v1.3.1` ; ce travail n’est pas dans le `.deb` publié et nécessite une future version si sa distribution est demandée.
 
 ## 2. Qui fait quoi et de quoi a-t-on besoin ?
 
@@ -235,6 +237,8 @@ Dans **Paramètres → Système et mises à jour** :
 
 Le Desktop complet est dans **Noteor**, pas dans Noteorsync. Les modules de Noteorsync ont été intégrés dans `Noteor/sync/` et reliés par `Noteor/sync_database.py`, `Noteor/sync_runtime.py` et `Noteor/ui/main_window.py`.
 
+La release Desktop courante est **`v1.3.1`**. Le `main` de Noteor contient aussi l’onboarding contextuel fusionné après cette release (PR #2, `8b4bbc5`, fusion `f0bead2`) ; il s’agit d’un travail source post-release, pas d’un contenu supplémentaire de l’asset `v1.3.1`.
+
 Comportement Desktop :
 
 - migration SQLite v1 → v2 WAL avec UUID, dates UTC, wikilinks et outbox ;
@@ -260,7 +264,7 @@ Le Desktop utilise `libsodium23` via `ctypes`, sans PyNaCl ni compilateur C. Le 
 - URL de production actuelle : **https://noteorsync.pages.dev**.
 - `web/public/_headers` fournit CSP avec `'wasm-unsafe-eval'` pour libsodium WASM, permissions micro/caméra et règles de cache.
 - `web/vite.config.ts` exclut `/api/v1/*` du cache avec `NetworkOnly` et génération de `version.json`.
-- Le dernier build connu a produit `version.json`, `sw.js` et `sw-sync.js` ; le commit affiché dans `version.json` correspond au dernier build Cloudflare.
+- Le dernier build connu a produit `version.json`, `sw.js` et `sw-sync.js` ; le déploiement Cloudflare connu affichait le commit `edd3d4c` dans `version.json`. Après le push de cette documentation, vérifier le nouveau déploiement et son commit.
 
 ### Serveur local
 
@@ -271,7 +275,7 @@ Le Desktop utilise `libsodium23` via `ctypes`, sans PyNaCl ni compilateur C. Le 
 
 ### Tunnel et DNS
 
-- Un tunnel quick Cloudflare `trycloudflare.com` a été utilisé pour tester le mobile.
+- Un tunnel quick Cloudflare `trycloudflare.com` a été utilisé pour tester le mobile : `https://under-heather-astronomy-www.trycloudflare.com`. Cette URL est temporaire, peut être inactive et ne doit pas être présentée comme un point d’accès permanent.
 - Son premier `NXDOMAIN` était un délai de propagation DNS, pas un échec définitif.
 - Cette URL est **temporaire**, sans garantie de disponibilité ; ne pas en faire un point d’accès permanent.
 - Le tunnel nommé de connexion a été arrêté après les essais.
@@ -313,13 +317,13 @@ Le workflow `.github/workflows/ci.yml` comprend :
 - invariants statiques de sécurité et hygiène des secrets ;
 - actions épinglées par SHA, permissions `contents: read`, timeouts et concurrence.
 
-### Vérifications déjà réalisées avant cette documentation
+### Vérifications locales du 2027-01-01
 
-- PWA : **26 tests Vitest réussis**, dont les tests du centre de mises à jour.
-- Build PWA de production réussi avec `version.json`, `sw.js` et `sw-sync.js`.
-- Desktop : **4 tests unittest réussis** et tests Qt de fumée auto-sync/`F6` et paramètres système.
-- Serveur/CI : le run GitHub Actions `52998536988` et le contrôle Cloudflare Pages avaient réussi avant cette mise à jour documentaire.
-- Release Desktop `v1.3.0` : paquet validé, asset GitHub et téléchargement identique, SHA-256 `425a34f44d696bad6414e7117bf0e8d901871ea0064deaa870576481da134e70`.
+- PWA : lint TypeScript, **29 tests Vitest** et build de production réussis ; `version.json`, `sw.js` et les autres fichiers attendus sont générés.
+- Python/serveur : **25 tests `unittest`** et **3 tests FastAPI/Uvicorn** réussis.
+- Desktop : **9 tests `unittest`** réussis après l’intégration de l’onboarding contextuel ; les tests Qt de fumée auto-sync/`F6`, paramètres système et paquet extrait avaient été validés lors des étapes précédentes.
+- Release Desktop `v1.3.1` : tag conservé sur `98762a720a56904debf9c795b642f6406c5223a1`, asset `noteor_1.3.1_amd64.deb` vérifié avec SHA-256 `a3a49b47b64ca3e88076abec9c6e149701480dc0db61b1d24668b1365496da85`, identique au paquet local et au téléchargement.
+- Le run GitHub Actions Noteorsync `53006391185` et le contrôle Cloudflare Pages avaient réussi lors de la mise à jour fonctionnelle précédente. Le run `52998536988` et les vérifications Desktop `v1.3.0`/PWA 26 tests sont des références historiques.
 
 Après le push de cette documentation, vérifier la nouvelle exécution CI et le déploiement Cloudflare Pages.
 
@@ -336,7 +340,7 @@ sync-server/.venv/bin/pytest -v sync-server/tests
 bun audit --production --audit-level=low
 
 cd /home/patrick/Documents/AISTUDIO/Projet/Noteor
-.venv/bin/python -m unittest discover -s tests -v
+env -u LD_LIBRARY_PATH .venv/bin/python -m unittest discover -s tests -v
 env -u LD_LIBRARY_PATH .venv/bin/python -m py_compile config.py
 env -u LD_LIBRARY_PATH bash packaging/build_deb.sh
 ```
@@ -355,8 +359,10 @@ env -u LD_LIBRARY_PATH bash packaging/build_deb.sh
 - Synchronisation automatique PWA, avec coordination manuelle/automatique.
 - Centre de mises à jour PWA et `version.json`.
 - Synchronisation automatique Desktop et informations système Desktop.
-- Releases Desktop `v1.0.0`, `v1.1.0`, `v1.2.0` et `v1.3.0` dans le dépôt Noteor.
-- Documentation README/CONTEXT/CHANGELOG actualisée dans les deux dépôts le 2026-12-31.
+- Releases Desktop `v1.0.0`, `v1.1.0`, `v1.2.0`, `v1.3.0` et `v1.3.1` dans le dépôt Noteor, sans réécriture des releases existantes.
+- Synchronisation automatique Desktop/PWA, aide guidée, charte Desktop modernisée et centre de mises à jour PWA.
+- Onboarding contextuel Desktop intégré par la PR #2 (`8b4bbc5`, fusion `f0bead2`) après la release `v1.3.1`.
+- Documentation README/CONTEXT/CHANGELOG actualisée le 2026-12-31 puis consolidée le 2027-01-01 dans les deux dépôts.
 
 ## 13. Bugs et difficultés résolus
 
@@ -367,19 +373,22 @@ env -u LD_LIBRARY_PATH bash packaging/build_deb.sh
 5. **Tunnel quick initialement en NXDOMAIN** : délai de propagation DNS, puis résolution et tests CORS/santé réussis.
 6. **iOS arrière-plan** : limitation assumée et boutons manuels conservés.
 7. **Anciens exemples de dépôt/URL** : les README et CONTEXT distinguent désormais Noteor Desktop et Noteorsync.
+8. **Push documentaire refusé après l’avance de la PR #2** : le commit a été rebasé normalement sur `origin/main`, sans force-push, en conservant le travail onboarding distant.
 
 ## 14. Prochaines étapes et travail restant
 
-1. **Choisir un point d’accès HTTPS durable** pour le mobile : tunnel Cloudflare nommé, Tailscale Serve ou Caddy ; le tunnel quick est seulement pour les tests.
+1. **Choisir un point d’accès HTTPS durable** pour le mobile : tunnel Cloudflare nommé, Tailscale Serve ou Caddy ; le tunnel quick est seulement pour les tests et n’est pas garanti actif.
 2. **Mettre à jour la configuration CORS** avec l’URL exacte de la PWA après tout changement d’URL et redémarrer le serveur.
 3. **Tester la restauration** des sauvegardes Desktop et serveur, pas seulement leur création.
 4. **Jumelage Desktop natif** : les assistants guidés Desktop et PWA documentent déjà le parcours. Si souhaité, intégrer le QR/JSON directement dans l’UI PyQt6 ; actuellement le jumelage Desktop passe par la CLI de test.
 5. **Mises à jour Desktop et paquet** : l’installation reste manuelle avec `sudo apt`. Un dépôt APT ou une mise à jour automatique privilégiée serait un travail futur, pas une fonction livrée. Auditer les `Depends` du `.deb` : le lanceur utilise le `python3` système et PyQt6 doit être disponible (`python3-pyqt6` si absent).
-6. **iOS** : conserver les boutons manuels et ne pas promettre de mises à jour automatiques garanties en arrière-plan.
-7. **Rapport de préproduction** : le document historique `NOTEOR_SYNC_PREPRODUCTION_REPORT.md` porte encore le verdict daté `NON VALIDÉ`. Les tests FastAPI/Uvicorn et la CI ont depuis été exécutés ; actualiser le rapport formel si un verdict de production est demandé.
-8. **Documents historiques** : `docs/DEPLOYMENT.md` et le `TESTING.md` de Noteor ont été alignés sur la procédure actuelle. Les spécifications et rapports dans `docs/sync/` peuvent conserver des exemples datés Netlify/`noteor-pwa.pages.dev` ; ne pas les utiliser comme installation courante sans tenir compte de leur date d’audit.
-9. **Release Noteorsync** : aucun tag/release GitHub n’existe dans ce dépôt. Ne créer une release que sur demande explicite et distincte de `Noteor v1.3.0`.
-10. **Anciennes suggestions non livrées** : Whisper local, raccourcis pour les pièces jointes, tris supplémentaires et thème sombre restent des idées non priorisées. L’export PDF Desktop est déjà implémenté ; l’export HTML n’est pas un livrable actuel.
+6. **Distribution de l’onboarding post-release** : le `main` de Noteor contient la PR #2, mais l’asset `v1.3.1` a été conservé tel quel. Si cet onboarding doit être livré, créer une nouvelle version Desktop et une nouvelle release, sans modifier `v1.3.1`.
+7. **iOS** : conserver les boutons manuels et ne pas promettre de mises à jour automatiques garanties en arrière-plan.
+8. **Rapport de préproduction** : le document historique `NOTEOR_SYNC_PREPRODUCTION_REPORT.md` porte encore le verdict daté `NON VALIDÉ`. Les tests FastAPI/Uvicorn et la CI ont depuis été exécutés ; actualiser le rapport formel si un verdict de production est demandé.
+9. **Documents historiques** : `docs/DEPLOYMENT.md` et le `TESTING.md` de Noteor ont été alignés sur la procédure actuelle. Les spécifications et rapports dans `docs/sync/` peuvent conserver des exemples datés Netlify/`noteor-pwa.pages.dev` ; ne pas les utiliser comme installation courante sans tenir compte de leur date d’audit.
+10. **Release Noteorsync** : aucun tag/release GitHub n’existe dans ce dépôt. Ne créer une release que sur demande explicite et distincte de `Noteor v1.3.1`.
+11. **Anciennes suggestions non livrées** : Whisper local, raccourcis pour les pièces jointes, tris supplémentaires et thème sombre restent des idées non priorisées. L’export PDF Desktop est déjà implémenté ; l’export HTML n’est pas un livrable actuel.
+12. **Reprise prévue le 2027-01-02** : vérifier les deux branches `main`, la nouvelle CI Noteorsync et le déploiement Cloudflare Pages ; puis décider si une version Desktop supplémentaire est nécessaire pour distribuer l’onboarding.
 
 ## 15. Règles de sécurité et de versionnement
 

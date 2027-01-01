@@ -4,6 +4,30 @@ Toutes les évolutions notables de **Noteor** sont documentées dans ce fichier.
 
 ---
 
+## [Non publié — Documentation] — 2027-01-01
+
+### Documentation
+
+- [`README.md`](README.md) actualisé : Desktop courant `v1.3.1`, lien et commande d’installation corrigés, SHA-256 de l’asset et vérifications locales ajoutés.
+- [`CONTEXT.md`](CONTEXT.md) consolidé au 2027-01-01 : historique jusqu’à `v1.3.1`, intégration Desktop, tests, exploitation, sécurité et check-list de reprise prévue le 2027-01-02.
+- [`CHANGELOG.md`](CHANGELOG.md) enrichi sans réécriture des entrées historiques ; les références `v1.3.0` restantes appartiennent aux étapes datées.
+- Les documents de **Noteorsync** et de **Noteor Desktop** ont été alignés sur les mêmes rôles, versions et limites.
+
+### Post-release Desktop
+
+- La PR #2 d’onboarding contextuel (`8b4bbc5`, fusion `f0bead2`) est présente dans le `main` de Noteor après l’asset `v1.3.1`.
+- La release `v1.3.1` et son `.deb` ont été conservés ; une nouvelle version sera nécessaire pour distribuer cet onboarding sans modifier l’asset existant.
+
+### Vérification
+
+- PWA : lint TypeScript, **29 tests Vitest** et build de production réussis.
+- Python : **25 tests `unittest`** ; FastAPI/Uvicorn : **3 tests** réussis.
+- Desktop : **9 tests `unittest`** réussis après intégration de l’onboarding.
+- Asset Desktop `v1.3.1` vérifié : SHA-256 `a3a49b47b64ca3e88076abec9c6e149701480dc0db61b1d24668b1365496da85`.
+- Le run CI `53006391185` et Cloudflare Pages avaient réussi lors de la mise à jour fonctionnelle précédente ; le nouveau run après ce push reste à contrôler.
+
+---
+
 ## [Non publié — PWA 0.1.0 / Sync 1.1.0] — 2026-12-31
 
 ### Ajouté
